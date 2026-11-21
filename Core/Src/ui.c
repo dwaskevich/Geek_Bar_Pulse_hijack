@@ -243,7 +243,7 @@ void post_battery_voltage(taskId_t id)
 
 void post_charging_status(taskId_t id)
 {
-	static _Bool is_first_entry = true;
+	static bool is_first_entry = true;
 	
 	if(true == is_first_entry)
 	{

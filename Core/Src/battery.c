@@ -13,7 +13,10 @@
 
 #include "battery.h"
 #include "main.h"
+#include "gpio_defines.h"
 #include "adc.h"
+#include "scheduler.h"
+#include "ui.h"
 
 const uint16_t Battery_Percent_To_mV[101] = {
     3400, 3410, 3420, 3430, 3440, 3450, 3460, 3470, 3480, 3490, // 0% - 9%
@@ -28,6 +31,34 @@ const uint16_t Battery_Percent_To_mV[101] = {
     3985, 4000, 4015, 4030, 4045, 4060, 4078, 4096, 4114, 4132, // 90% - 99%
     4150                                                        // 100%
 };
+
+void battery_init(void)
+{
+	/* configure GPIO */
+	
+	/* enable GPIO port clock(s) */
+	__HAL_RCC_GPIOF_CLK_ENABLE();
+	
+	/* declare an init structure */
+	GPIO_InitTypeDef GPIO_InitStruct = {0};	
+	
+	/* initialize GPIO Port F charge pin as falling edge exti input */
+	GPIO_InitStruct.Pin = CHARGE_PIN;
+	GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
+	GPIO_InitStruct.Pull = GPIO_NOPULL;
+	
+	HAL_GPIO_Init(CHARGE_PORT, &GPIO_InitStruct);
+	
+	/* Enable EXTI interrupt and configure interrupt priority */
+  HAL_NVIC_EnableIRQ(EXTI0_1_IRQn);
+  HAL_NVIC_SetPriority(EXTI0_1_IRQn, 0, 0);
+	
+}
+
+GPIO_PinState battery_get_charging_state(void)
+{
+	return HAL_GPIO_ReadPin(CHARGE_PORT, CHARGE_PIN);
+}
 
 uint16_t battery_measure_voltage(void)
 {
@@ -103,4 +134,11 @@ battery_status_t battery_get_status(void)
 			battery_status.bars = 0;
 	
 	return battery_status;
+}
+
+void charging_exti_callback(void)
+{
+	/* still in interrupt context ... just reschedule task to run and exit */
+	scheduler_reschedule_task(charging_status_task_id, 250, DEFAULT_PRIORITY);
+	
 }

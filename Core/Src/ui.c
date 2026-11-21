@@ -34,7 +34,8 @@ extern uint32_t inactivity_timestamp;
 
 /* declare task id's */
 taskId_t heartbeat_task_id, slide_switch_task_id, rotate_cycle_cw_task_id, rotate_cycle_ccw_task_id, \
-		rotate_cycle_alternate_task_id, battery_status_task_id, battery_voltage_task_id, run_test_patterns_task_id;
+		rotate_cycle_alternate_task_id, battery_status_task_id, battery_voltage_task_id, run_test_patterns_task_id, \
+		charging_status_task_id;
 		
 taskId_t run_debug_test_task_id;
 
@@ -56,6 +57,8 @@ uint8_t ui_init(void)
 	battery_status_task_id = scheduler_register_task(post_battery_status, 1000, DEFAULT_PRIORITY);
 	task_count++;
 	battery_voltage_task_id = scheduler_register_task(post_battery_voltage, 1250, DEFAULT_PRIORITY);
+	task_count++;
+	charging_status_task_id = scheduler_register_task(post_charging_status, TASK_DISABLED, DEFAULT_PRIORITY);
 	task_count++;
 	run_test_patterns_task_id = scheduler_register_task(run_test_patterns, TASK_DISABLED, DEFAULT_PRIORITY);
 	task_count++;
@@ -236,6 +239,31 @@ void post_battery_voltage(taskId_t id)
 		scheduler_reschedule_task(id, 1250, DEFAULT_PRIORITY);
 		most_significant = true;
 	}	
+}
+
+void post_charging_status(taskId_t id)
+{
+	static _Bool is_first_entry = true;
+	
+	if(true == is_first_entry)
+	{
+		/* first entry into scheduled task ... do these things once */
+		SET_GREEN_COMPARE(1023);
+		HAL_TIM_PWM_Start(&htim3, GREEN_CHANNEL);
+		is_first_entry = false;
+	}
+	
+	/* do these things on each scheduled run */
+	display_group_toggle(bar_top);
+	
+	if(0 != battery_get_charging_state())
+	{
+		/* charging terminated, clean up and disable task */
+		display_group(bar_top, 0);
+		is_first_entry = true;
+		SET_GREEN_COMPARE(0);
+		scheduler_reschedule_task(id, TASK_DISABLED, DEFAULT_PRIORITY);
+	}
 }
 
 void run_test_patterns(taskId_t id)

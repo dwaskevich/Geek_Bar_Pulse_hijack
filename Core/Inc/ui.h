@@ -23,6 +23,8 @@ typedef enum
 	SLOW = 440
 } rotate_cycle_speed_t;
 
+extern taskId_t charging_status_task_id;
+
 uint8_t ui_init(void);
 void ui_enter_low_power(bool enable, bool fade_out);
 void ui_wakeup(void);
@@ -33,6 +35,7 @@ void rotate_cycle_ccw(taskId_t id);
 void rotate_cycle_alternate(taskId_t id);
 void post_battery_status(taskId_t id);
 void post_battery_voltage(taskId_t id);
+void post_charging_status(taskId_t id);
 void run_test_patterns(taskId_t id);
 
 

@@ -14,6 +14,7 @@
 #include "main.h"
 #include "gpio_defines.h"
 #include "slide_switch.h"
+#include "battery.h"
 
 void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 {
@@ -25,7 +26,7 @@ void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
 			break;
 
 		case CHARGE_PIN:
-//			charging_exti_callback();
+			charging_exti_callback();		
 			break;
 		
 		default:

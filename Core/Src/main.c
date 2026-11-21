@@ -253,6 +253,7 @@ int main(void)
 	leds_init();
 	adc_init();
 	slide_switch_init();
+	battery_init();
 	scheduler_init();
 	
 	/* djjw - initialize pins (note - RGB PWM pins configured in py32f0xx_hal_msp.c ... see Puya code example) */
@@ -284,21 +285,9 @@ int main(void)
 #endif
 	
   while(1)
-	{		
-		/* read charging indicator ... disable low_power mode and illuninate green LEDs if charging is active */
-		if(HAL_GPIO_ReadPin(CHARGE_PORT, CHARGE_PIN) == 0)
-		{
-			SET_GREEN_COMPARE(1023);
-			HAL_TIM_PWM_Start(&htim3, GREEN_CHANNEL);
-		}
-		else
-		{
-//			SET_GREEN_COMPARE(0);
-//			HAL_TIM_PWM_Stop(&htim3, GREEN_CHANNEL);
-		}
-		
+	{				
 		/* monitor charging indicator */
-		low_power_enable_flag = HAL_GPIO_ReadPin(CHARGE_PORT, CHARGE_PIN);
+		low_power_enable_flag = battery_get_charging_state();
 		
 		scheduler_run_tasks();
 		
@@ -389,17 +378,6 @@ static void GPIO_Init(void)
 	
 	/* declare an init structure */
 	GPIO_InitTypeDef GPIO_InitStruct = {0};	
-	
-	/* initialize GPIO Port F charge pin as falling edge exti input */
-	GPIO_InitStruct.Pin = CHARGE_PIN;
-	GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
-	GPIO_InitStruct.Pull = GPIO_NOPULL;
-	
-	HAL_GPIO_Init(CHARGE_PORT, &GPIO_InitStruct);
-	
-	/* Enable EXTI interrupt and configure interrupt priority */
-  HAL_NVIC_EnableIRQ(EXTI0_1_IRQn);
-  HAL_NVIC_SetPriority(EXTI0_1_IRQn, 0, 0);
 	
 	/* initialize GPIO Port F LED pin as output */
 	GPIO_InitStruct.Pin = GPIO_PIN_2;

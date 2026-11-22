@@ -454,6 +454,11 @@
               <FileType>1</FileType>
               <FilePath>.\Core\Src\low_power.c</FilePath>
             </File>
+            <File>
+              <FileName>rgb_pwm.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\Core\Src\rgb_pwm.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -653,6 +658,11 @@
               <FileName>low_power.h</FileName>
               <FileType>5</FileType>
               <FilePath>.\Core\Inc\low_power.h</FilePath>
+            </File>
+            <File>
+              <FileName>rgb_pwm.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>.\Core\Inc\rgb_pwm.h</FilePath>
             </File>
           </Files>
         </Group>

@@ -21,6 +21,7 @@
 #include "slide_switch.h"
 #include "low_power.h"
 #include "scheduler.h"
+#include "rgb_pwm.h"
 
 #define DEBOUNCE_TIME_MS	50
 
@@ -72,10 +73,7 @@ void ui_enter_low_power(bool enable, bool fade_out)
 {		
 	if(true == enable)
 	{
-		/* UI animation */
-		HAL_TIM_PWM_Start(&htim3, RED_CHANNEL);
-		HAL_TIM_PWM_Start(&htim3, GREEN_CHANNEL);
-		
+		/* UI animation */		
 		if(true == fade_out) /* slide switch "closed" fades-out, time-out just shuts down */
 		{
 			/* fill display then fade out */
@@ -86,13 +84,12 @@ void ui_enter_low_power(bool enable, bool fade_out)
 				if(slide_switch_get_position() != SWITCH_CLOSED)
 				{
 					/* abandon time-out */
-					__HAL_TIM_SET_COMPARE(&htim3, GREEN_CHANNEL, 0);
-					__HAL_TIM_SET_COMPARE(&htim3, RED_CHANNEL, 0);
+					rgb_pwm_set_duty(0, 0, PWM_IGNORE);
 					return;
 				}
 				display_group(i, 0);
-				__HAL_TIM_SET_COMPARE(&htim3, GREEN_CHANNEL, 700 - (30 * (i - slice_1)));
-				__HAL_TIM_SET_COMPARE(&htim3, RED_CHANNEL, 700 - (30 * (i - slice_1)));
+				uint16_t duty_cycle = 700 - (30 * (i - slice_1));
+				rgb_pwm_set_duty(duty_cycle, duty_cycle, 0);
 				HAL_Delay(100);			
 			}
 		}
@@ -145,17 +142,13 @@ void slide_switch_process_events(taskId_t id)
 						break;
 					case SWITCH_NORMAL:
 						scheduler_reschedule_task(run_test_patterns_task_id, TASK_DISABLED, DEFAULT_PRIORITY);
-						SET_BLUE_COMPARE(0);
-						SET_GREEN_COMPARE(0);
-						SET_RED_COMPARE(0);
+						rgb_pwm_set_duty(0, 0, 0);
 						display_clear();
 						scheduler_resume_all_tasks();
 						display_group_fill(arc_bottom, SWITCH_NORMAL + 1);
 						break;
 					case SWITCH_PULSE:
-						SET_BLUE_COMPARE(0);
-						SET_GREEN_COMPARE(0);
-						SET_RED_COMPARE(0);
+						rgb_pwm_set_duty(0, 0, 0);
 						display_clear();
 						display_group_fill(arc_bottom, SWITCH_PULSE + 1);
 					
@@ -248,8 +241,7 @@ void post_charging_status(taskId_t id)
 	if(true == is_first_entry)
 	{
 		/* first entry into scheduled task ... do these things once */
-		SET_GREEN_COMPARE(1023);
-		HAL_TIM_PWM_Start(&htim3, GREEN_CHANNEL);
+		rgb_pwm_set_duty(PWM_IGNORE, 1023, PWM_IGNORE);
 		is_first_entry = false;
 	}
 	
@@ -261,7 +253,7 @@ void post_charging_status(taskId_t id)
 		/* charging terminated, clean up and disable task */
 		display_group(bar_top, 0);
 		is_first_entry = true;
-		SET_GREEN_COMPARE(0);
+		rgb_pwm_set_duty(PWM_IGNORE, 0, PWM_IGNORE);
 		scheduler_reschedule_task(id, TASK_DISABLED, DEFAULT_PRIORITY);
 	}
 }
@@ -270,12 +262,7 @@ void run_test_patterns(taskId_t id)
 {
 	static uint8_t sequence_id = 0;
 	static uint16_t sub_sequence_id = 0;
-	
-	/* start PWM channels */
-	HAL_TIM_PWM_Start(&htim3, RED_CHANNEL);
-	HAL_TIM_PWM_Start(&htim3, GREEN_CHANNEL);
-	HAL_TIM_PWM_Start(&htim3, BLUE_CHANNEL);
-	
+
 	inactivity_timestamp = HAL_GetTick();
 	
 	switch (sequence_id)
@@ -287,8 +274,8 @@ void run_test_patterns(taskId_t id)
   		break;
 		
   	case 1:
-			/* testing led array ... */
-			SET_RED_COMPARE(1023);
+			/* testing led array (set border color to red) ... */
+			rgb_pwm_set_duty(PWM_MAX, PWM_IGNORE, PWM_IGNORE);
 			scheduler_reschedule_task(id, PATTERN_DELAY, DEFAULT_PRIORITY);
 			/* illuminate each display element and leave trail */
 			display_led(sub_sequence_id++, 1);
@@ -306,7 +293,7 @@ void run_test_patterns(taskId_t id)
 			display_led(MAX_LEDS - 1 - sub_sequence_id++, 0);
 			if(sub_sequence_id >= MAX_LEDS)
 			{
-				SET_RED_COMPARE(0);
+				rgb_pwm_set_duty(0, PWM_IGNORE, PWM_IGNORE);
 				scheduler_reschedule_task(id, 500, DEFAULT_PRIORITY);
 				sub_sequence_id = 0;
 				sequence_id = 3;
@@ -315,43 +302,49 @@ void run_test_patterns(taskId_t id)
 		
 		/* change border color */
   	case 3:
-			__HAL_TIM_SET_COMPARE(&htim3, GREEN_CHANNEL, 1023);
+			rgb_pwm_set_duty(PWM_IGNORE, PWM_MAX, PWM_IGNORE);
 			scheduler_reschedule_task(id, 250, DEFAULT_PRIORITY);
 			sequence_id = 4;
   		break;
 		
 		/* flash display 3 times */
   	case 4:
+			rgb_pwm_set_duty(PWM_IGNORE, PWM_MAX, PWM_IGNORE);
 			display_all();
 			scheduler_reschedule_task(id, 250, DEFAULT_PRIORITY);
 			sequence_id = 5;
   		break;
 		
   	case 5:
+			rgb_pwm_set_duty(PWM_IGNORE, PWM_MAX, PWM_IGNORE);
 			display_clear();
 			scheduler_reschedule_task(id, 250, DEFAULT_PRIORITY);
 			sequence_id = 6;
   		break;
 		
   	case 6:
+			rgb_pwm_set_duty(PWM_IGNORE, PWM_MAX, PWM_IGNORE);
 			display_all();
 			scheduler_reschedule_task(id, 250, DEFAULT_PRIORITY);
 			sequence_id = 7;
   		break;
 		
   	case 7:
+			rgb_pwm_set_duty(PWM_IGNORE, PWM_MAX, PWM_IGNORE);
 			display_clear();
 			scheduler_reschedule_task(id, 250, DEFAULT_PRIORITY);
 			sequence_id = 8;
   		break;
 		
   	case 8:
+			rgb_pwm_set_duty(PWM_IGNORE, PWM_MAX, PWM_IGNORE);
 			display_all();
 			scheduler_reschedule_task(id, 250, DEFAULT_PRIORITY);
 			sequence_id = 9;
   		break;
 		
   	case 9:
+			rgb_pwm_set_duty(PWM_IGNORE, PWM_MAX, PWM_IGNORE);
 			display_clear();
 			scheduler_reschedule_task(id, 500, DEFAULT_PRIORITY);
 			sequence_id = 10;
@@ -359,6 +352,7 @@ void run_test_patterns(taskId_t id)
 		
 		/* testing groups ... leave trail */
   	case 10:
+			rgb_pwm_set_duty(PWM_IGNORE, PWM_MAX, PWM_IGNORE);
 			scheduler_reschedule_task(id, 250, DEFAULT_PRIORITY);
 			for(uint8_t j = 0; j < led_group_array[sub_sequence_id][0]; j++)
 			{
@@ -375,6 +369,7 @@ void run_test_patterns(taskId_t id)
 		
 		/* testing groups ... pick up trail (in reverse order) */
   	case 11:
+			rgb_pwm_set_duty(PWM_IGNORE, PWM_MAX, PWM_IGNORE);
 			scheduler_reschedule_task(id, 250, DEFAULT_PRIORITY);
 			for(uint8_t j = 0; j < led_group_array[bar_bottom - sub_sequence_id][0]; j++)
 			{
@@ -391,6 +386,7 @@ void run_test_patterns(taskId_t id)
 		
   	/* testing groups with display_group() */
   	case 12:
+			rgb_pwm_set_duty(PWM_IGNORE, PWM_MAX, PWM_IGNORE);
 			scheduler_reschedule_task(id, GROUP_DELAY, DEFAULT_PRIORITY);
 			display_group(sub_sequence_id, 0xff);
 			if(sub_sequence_id++ >= bar_bottom)
@@ -403,6 +399,7 @@ void run_test_patterns(taskId_t id)
 		
   	/* testing groups with display_group() */
   	case 13:
+			rgb_pwm_set_duty(PWM_IGNORE, PWM_MAX, PWM_IGNORE);
 			scheduler_reschedule_task(id, GROUP_DELAY, DEFAULT_PRIORITY);
 			display_group(sub_sequence_id, 0x00);
 			if(sub_sequence_id++ >= bar_bottom)
@@ -415,14 +412,13 @@ void run_test_patterns(taskId_t id)
 		
 		/* testing decimal 7-segment displays */
   	case 14:
-			__HAL_TIM_SET_COMPARE(&htim3, GREEN_CHANNEL, 0);
 			scheduler_reschedule_task(id, GROUP_DELAY, DEFAULT_PRIORITY);
-			SET_BLUE_COMPARE(sub_sequence_id * 5);
+			rgb_pwm_set_duty(0, 0, sub_sequence_id * 5);
 			display_decimal(display_top, sub_sequence_id);
 			display_decimal(display_bottom, 199 - sub_sequence_id);
 			if(sub_sequence_id++ > 199)
 			{
-				SET_BLUE_COMPARE(1023);
+				rgb_pwm_set_duty(PWM_IGNORE, PWM_IGNORE, PWM_MAX);
 				scheduler_reschedule_task(id, 250, DEFAULT_PRIORITY);
 				inactivity_timestamp = HAL_GetTick();
 				sub_sequence_id = 0;
@@ -431,7 +427,7 @@ void run_test_patterns(taskId_t id)
   		break;
 		
 		case 15:
-			SET_BLUE_COMPARE(0);
+			rgb_pwm_set_duty(PWM_IGNORE, PWM_IGNORE, 0);
 			display_clear();
 			scheduler_reschedule_task(id, 250, DEFAULT_PRIORITY);
 			sequence_id = 16;

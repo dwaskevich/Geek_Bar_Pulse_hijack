@@ -177,6 +177,12 @@
   *
   * Update 20-Nov-2026:
   *		- removed (most) HAL_DELAY() blocking from ui.c (run_test_patterns task)
+  *
+  * Update 21-Nov-2026:
+  *		- moved charging status to its own task in ui.c
+  *		- standardized on "bool" type (stdbool.h) rather Keil _Bool type
+  *		- added rgb_pwm source file
+  *			-> updated firmware to use rgb_pwm functions
 	*
   * <h2><center>&copy; Copyright (c) 2023 Puya Semiconductor Co.
   * All rights reserved.</center></h2>
@@ -210,6 +216,7 @@
 #include "scheduler.h"
 #include "ui.h"
 #include "adc.h"
+#include "rgb_pwm.h"
 
 /* Private define ------------------------------------------------------------*/
 /* djjw */
@@ -217,9 +224,6 @@
 #define DEBUG_DEVELOP				0
 
 /* Private variables ---------------------------------------------------------*/
-/* Handle for the TIM3 Timer ... will be used for RGB LED PWM */
-TIM_HandleTypeDef htim3 = {0};
-
 bool low_power_enable_flag = true; /* global variable to authorize entering low power */
 uint32_t inactivity_timestamp;
 
@@ -231,7 +235,6 @@ extern taskId_t rotate_cycle_cw_task_id, rotate_cycle_alternate_task_id;
 /* Private function prototypes -----------------------------------------------*/
 void APP_SystemClockConfig(void);
 static void GPIO_Init(void);
-static void TIM3_Init(void);
 
 /**
   * @brief  Main program.
@@ -255,14 +258,10 @@ int main(void)
 	slide_switch_init();
 	battery_init();
 	scheduler_init();
-	
-	/* djjw - initialize pins (note - RGB PWM pins configured in py32f0xx_hal_msp.c ... see Puya code example) */
-	GPIO_Init();
-	
-	/* djjw - initialize TIM3 (RGB PWM) timer */
-	TIM3_Init();
-	
-	/* register tasks (note - tasks can be rescheduled or suspended in ui.c using task_id) */
+	GPIO_Init(); /* djjw - initialize pins (note - RGB PWM pins configured in py32f0xx_hal_msp.c ... see Puya code example) */
+	rgb_pwm_init();
+
+	/* initialize ui ... register tasks (note - tasks can be rescheduled or suspended in ui.c using task_id) */
 	number_tasks = ui_init();
 	display_decimal(display_top, number_tasks);
 	HAL_Delay(1000);
@@ -320,7 +319,7 @@ int main(void)
   * @param  None
   * @retval None
 	*
-	*	djjw ... mostly defaults, changed HSI calibration to 24MHz (sets HSI to 24MHz)
+	*	djjw ... from Puya code examples - mostly defaults, changed HSI calibration to 24MHz (sets HSI to 24MHz)
 	*
   */
 void APP_SystemClockConfig(void)
@@ -386,59 +385,6 @@ static void GPIO_Init(void)
 	GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
 	
 	HAL_GPIO_Init(GPIOF, &GPIO_InitStruct);
-}
-
-/**
-  * @brief  TIM3 Config
-  * @param  None
-  * @retval None
-	*
-	*	djjw ... PWM control for RGB LEDs (976 Hz frequency, 10-bit resolution)
-	*
-	*	copied from PUYA SDK example
-	*
-  */
-static void TIM3_Init(void)
-{
-	TIM_OC_InitTypeDef sConfig;
-	
-	htim3.Instance = TIM3;																					/* Select TIM3 */
-  htim3.Init.Period            = 1024 - 1;												/* Auto-reload value (976 Hz PWM freq) */
-  htim3.Init.Prescaler         = 24 - 1;													/* Prescaler of 24-1 (1MHz) */
-  htim3.Init.ClockDivision     = TIM_CLOCKDIVISION_DIV1;					/* No clock division */
-  htim3.Init.CounterMode       = TIM_COUNTERMODE_UP;							/* Up counting */
-  htim3.Init.RepetitionCounter = 1 - 1;														/* No repetition counting */
-  htim3.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;	/* Auto-reload register not buffered */
-	
-  /* Initialize timer base */
-  if (HAL_TIM_PWM_Init(&htim3) != HAL_OK)
-  {
-    APP_ErrorHandler();
-  }
-  
-  sConfig.OCMode       = TIM_OCMODE_PWM1;							/* Configure as PWM1 output */
-  sConfig.OCPolarity   = TIM_OCPOLARITY_HIGH;					/* OC channel output is active high level */
-  sConfig.OCFastMode   = TIM_OCFAST_DISABLE;					/* Fast output mode is disabled */
-  sConfig.OCNPolarity  = TIM_OCNPOLARITY_HIGH;				/* OCN channel output is active high level */
-  sConfig.OCNIdleState = TIM_OCNIDLESTATE_RESET;			/* OC1N output is low in idle state */
-  sConfig.OCIdleState  = TIM_OCIDLESTATE_RESET;				/* OC1 output is low in idle state */
-	sConfig.Pulse				 = 0;														/* initial value */
-	
-	if (HAL_TIM_PWM_ConfigChannel(&htim3, &sConfig, TIM_CHANNEL_1) != HAL_OK)
-  {
-    APP_ErrorHandler();
-  }
-	
-	if (HAL_TIM_PWM_ConfigChannel(&htim3, &sConfig, TIM_CHANNEL_2) != HAL_OK)
-  {
-    APP_ErrorHandler();
-  }
-	
-	if (HAL_TIM_PWM_ConfigChannel(&htim3, &sConfig, TIM_CHANNEL_3) != HAL_OK)
-  {
-    APP_ErrorHandler();
-  }
-	
 }
 
 /**

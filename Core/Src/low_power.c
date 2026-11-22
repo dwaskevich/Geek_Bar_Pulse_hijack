@@ -31,6 +31,7 @@ void enter_low_power(void)
 {	
 		slide_switch_config(CONFIG_INTERRUPT); /* reconfigure slide switch input for wakeup interrupt */
 
+		/* stop RGB PWM channels and disable timer clock */
 		HAL_TIM_PWM_Stop(&htim3, RED_CHANNEL);
 		HAL_TIM_PWM_Stop(&htim3, GREEN_CHANNEL);
 		HAL_TIM_PWM_Stop(&htim3, BLUE_CHANNEL);
@@ -87,6 +88,9 @@ void enter_low_power(void)
 		
 		/* Enable TIM3 clock */
 		__HAL_RCC_TIM3_CLK_ENABLE();
+		HAL_TIM_PWM_Start(&htim3, RED_CHANNEL);
+		HAL_TIM_PWM_Start(&htim3, GREEN_CHANNEL);
+		HAL_TIM_PWM_Start(&htim3, BLUE_CHANNEL);
 	 
 		GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;        /* Alternate function mode */
 		GPIO_InitStruct.Pull = GPIO_NOPULL;            /* No Pull-up */

@@ -28,6 +28,17 @@
 #define PATTERN_DELAY				(50)
 #define GROUP_DELAY					(100)
 
+typedef struct
+{
+	rgb_color_t color;
+	pwm_animation_style_t animation_type;
+	uint8_t animation_speed;
+	uint8_t duty_cycle_low;
+	uint8_t duty_cycle_high;
+} rgb_pwm_animation_config_t;
+
+static rgb_pwm_animation_config_t animation;
+
 battery_status_t battery_status;
 
 /* extern needed to access inactivity timer in main.c */
@@ -36,7 +47,7 @@ extern uint32_t inactivity_timestamp;
 /* declare task id's */
 taskId_t heartbeat_task_id, slide_switch_task_id, rotate_cycle_cw_task_id, rotate_cycle_ccw_task_id, \
 		rotate_cycle_alternate_task_id, battery_status_task_id, battery_voltage_task_id, run_test_patterns_task_id, \
-		charging_status_task_id;
+		charging_status_task_id, rgb_pwm_animation_task_id;
 		
 taskId_t run_debug_test_task_id;
 
@@ -65,8 +76,19 @@ uint8_t ui_init(void)
 	task_count++;
 	run_debug_test_task_id = scheduler_register_task(run_debug_test, TASK_DISABLED, DEFAULT_PRIORITY);
 	task_count++;
+	rgb_pwm_animation_task_id = scheduler_register_task(rgb_pwm_run_animation, TASK_DISABLED, DEFAULT_PRIORITY);
 	
 	return task_count;
+}
+
+void ui_configure_rgb_animation(rgb_color_t color, pwm_animation_style_t animation_type, uint8_t animation_speed,\
+	uint8_t duty_cycle_low, uint8_t duty_cycle_high)
+{
+	animation.color = color;
+	animation.animation_type = animation_type;
+	animation.animation_speed = animation_speed;
+	animation.duty_cycle_low = duty_cycle_low;
+	animation.duty_cycle_high = duty_cycle_high;
 }
 
 void ui_enter_low_power(bool enable, bool fade_out)
@@ -170,6 +192,29 @@ void slide_switch_process_events(taskId_t id)
 			debounce_event = true; /* reset the debounce (i.e. start-of-event) flag */
 		}
 	}
+}
+
+void rgb_pwm_run_animation(taskId_t id)
+{
+	(void) id;
+	
+	switch (animation.animation_type)
+  {
+  	case PWM_NO_ANIMATION:
+			
+  		break;
+  	case PWM_BREATHE:
+			
+  		break;
+  	case PWM_FADE_UP:
+			
+  		break;
+  	case PWM_FADE_DOWN:
+			
+  		break;
+  	default:
+  		break;
+  }	
 }
 
 void rotate_cycle_cw(taskId_t id)
